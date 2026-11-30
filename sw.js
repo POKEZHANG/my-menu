@@ -1,4 +1,4 @@
-const CACHE = "menu-v4";
+const CACHE = "menu-v5";
 const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./config.js", "./dishes.json", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {

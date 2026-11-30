@@ -363,7 +363,7 @@
           ${src === "local"
             ? "读同目录的 <code>dishes.json</code>，随网页一起加载，不连任何服务器，断网也能看。"
             : "读 Supabase 的 dishes 表，换设备不用重新发布网页，但每次打开多一次网络请求。"}
-          ${CLOUD_OK ? "" : "云端未配置：<code>config.js</code> 里没有地址或 key。"}
+          ${CLOUD_OK ? "" : "云端已停用：<code>config.js</code> 里没有配置地址或 key。"}
         </p>
         <button class="ghost" data-act="reload">重新加载</button>
       </div>`;
