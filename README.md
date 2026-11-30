@@ -135,6 +135,7 @@ setx SUPABASE_SECRET_KEY "sb_secret_..."
 - `category` 可空；分类标签由数据自动汇总，不用单独维护。
 - 旧文件如果只有 `ingredients`，前端和上传脚本会按调料关键词自动拆成两组，但建议直接改成新写法。
 - 改完刷新页面即可，`sw.js` 是网络优先，不会吃到旧缓存。
+- **改了 `app.js` / `styles.css` / `config.js` 时，把 `index.html` 里的 `?v=6` 和 `sw.js` 的 `CACHE` 版本一起加一。** 否则浏览器会缓存旧 JS，配上新数据可能出现空白。
 
 ## 五、云端建库（只有要用云端源才做）
 
