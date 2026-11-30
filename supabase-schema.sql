@@ -12,12 +12,18 @@ create table if not exists public.dishes (
   id          bigint generated always as identity primary key,
   title       text        not null,
   category    text,
-  ingredients text[]      not null default '{}',  -- 每项一行纯文本，如 "番茄 2 个"
+  materials   text[]      not null default '{}',  -- 食材：主料与鲜香料头
+  seasonings  text[]      not null default '{}',  -- 调料：油盐酱醋与香辛料
+  ingredients text[]      not null default '{}',  -- 旧版合并字段，保留兼容，新数据仍会写一份
   steps       text[]      not null default '{}',  -- 每项一个步骤，不带序号
   sort        integer     not null default 0,     -- 排序用，小的在前
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- 已有的旧表补两列（可重复执行）
+alter table public.dishes add column if not exists materials  text[] not null default '{}';
+alter table public.dishes add column if not exists seasonings text[] not null default '{}';
 
 create unique index if not exists dishes_title_key on public.dishes (title);
 create index if not exists dishes_updated_idx on public.dishes (updated_at desc);

@@ -117,34 +117,50 @@
     } catch {}
   }
 
+  // 旧数据只有 ingredients 时，按调料关键词自动拆成食材 / 调料两组。
+  // 只用于兜底，新数据请直接写 materials 和 seasonings。
+  const SEASONING_HINTS = [
+    "盐", "糖", "生抽", "老抽", "酱油", "蚝油", "醋", "味精", "鸡精", "料酒",
+    "食用油", "香油", "芝麻油", "辣椒油", "猪油", "菜籽油", "花生油", "橄榄油",
+    "花椒", "八角", "干辣椒", "豆豉", "豆瓣酱", "甜面酱", "辣椒酱", "沙茶酱",
+    "五香粉", "花椒粉", "胡椒粉", "孜然", "淀粉", "水淀粉", "桂皮", "香叶",
+  ];
+  const isSeasoning = (s) => SEASONING_HINTS.some((k) => String(s).includes(k));
+
+  function normDish(d, id, sort) {
+    const list = (v) => (Array.isArray(v) ? v.filter((x) => x != null && String(x).trim()) : []);
+    let materials = list(d.materials);
+    let seasonings = list(d.seasonings);
+    if (!materials.length && !seasonings.length) {
+      const old = list(d.ingredients);
+      materials = old.filter((x) => !isSeasoning(x));
+      seasonings = old.filter((x) => isSeasoning(x));
+    }
+    return {
+      id,
+      title: d.title || "",
+      category: d.category || "",
+      materials,
+      seasonings,
+      steps: list(d.steps),
+      sort,
+    };
+  }
+
   async function fromLocal() {
     const r = await fetch(DATA, { cache: "no-cache" });
     if (!r.ok) throw new Error(r.status);
     const raw = await r.json();
     return (Array.isArray(raw) ? raw : [])
       .filter((d) => d && d.title)
-      .map((d, i) => ({
-        id: `d${i}`,
-        title: d.title,
-        category: d.category || "",
-        ingredients: Array.isArray(d.ingredients) ? d.ingredients : [],
-        steps: Array.isArray(d.steps) ? d.steps : [],
-        sort: typeof d.sort === "number" ? d.sort : i,
-      }));
+      .map((d, i) => normDish(d, `d${i}`, typeof d.sort === "number" ? d.sort : i));
   }
 
   async function fromCloud() {
     const r = await fetch(`${BASE}/rest/v1/${TABLE}?select=*&order=sort.asc,id.asc`, { headers: HEAD });
     if (!r.ok) throw new Error(r.status);
     const raw = await r.json();
-    return (Array.isArray(raw) ? raw : []).map((r2) => ({
-      id: `r${r2.id}`,
-      title: r2.title || "",
-      category: r2.category || "",
-      ingredients: Array.isArray(r2.ingredients) ? r2.ingredients : [],
-      steps: Array.isArray(r2.steps) ? r2.steps : [],
-      sort: r2.sort || 0,
-    }));
+    return (Array.isArray(raw) ? raw : []).map((r2) => normDish(r2, `r${r2.id}`, r2.sort || 0));
   }
 
   async function load() {
@@ -178,7 +194,7 @@
       ? list.filter(
           (d) =>
             d.title.toLowerCase().includes(q) ||
-            d.ingredients.join(" ").toLowerCase().includes(q) ||
+            [...d.materials, ...d.seasonings].join(" ").toLowerCase().includes(q) ||
             (d.category || "").toLowerCase().includes(q)
         )
       : list;
@@ -236,7 +252,7 @@
             </button>
           </div>
         </div>
-        <div class="find ${findOpen ? "open" : ""}"><div><input id="q" placeholder="搜索菜名、材料" value="${esc(query)}"></div></div>
+        <div class="find ${findOpen ? "open" : ""}"><div><input id="q" placeholder="搜索菜名、食材、调料" value="${esc(query)}"></div></div>
         ${catsHtml()}
       </div>
       <div class="list">${rowsHtml(rowsOf())}</div>`;
@@ -283,23 +299,38 @@
   }
 
   // ---------- 详情 ----------
+  function ingList(arr, extra = "") {
+    if (!arr.length) return `<ul class="ing"><li class="nil">未填写</li></ul>`;
+    return `<ul class="ing ${extra}">${arr.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+  }
+
   function detailHtml(d) {
     if (!d) return "";
+    const meta = [
+      d.category,
+      d.materials.length ? `${d.materials.length} 样食材` : "",
+      d.seasonings.length ? `${d.seasonings.length} 味调料` : "",
+      `${d.steps.length} 步`,
+    ].filter(Boolean).join(" · ");
     return `
       <div class="detail">
         <div class="bar">
           <button class="back" data-act="back"><span class="chev">‹</span>菜谱</button>
         </div>
         <h2>${esc(d.title)}</h2>
-        <div class="meta">${[d.category, `${d.ingredients.length} 种材料`, `${d.steps.length} 步`].filter(Boolean).join(" · ")}</div>
+        <div class="meta">${meta}</div>
         <div class="sec">
-          <h3>材料</h3>
-          <ul class="ing">${d.ingredients.map((i) => `<li>${esc(i)}</li>`).join("") || '<li style="color:#b9b9bf">未填写</li>'}</ul>
+          <h3>食材</h3>
+          ${ingList(d.materials)}
+        </div>
+        <div class="sec tight">
+          <h3>调料</h3>
+          ${ingList(d.seasonings, "two")}
         </div>
         <div class="rule"></div>
         <div class="sec">
           <h3>步骤</h3>
-          <ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("") || '<li style="color:#b9b9bf">未填写</li>'}</ol>
+          <ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("") || '<li class="nil">未填写</li>'}</ol>
         </div>
       </div>`;
   }

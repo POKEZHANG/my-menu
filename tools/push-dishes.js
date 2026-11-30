@@ -12,7 +12,7 @@
 //   SUPABASE_SECRET_KEY  sb_secret_...  （Supabase → Project Settings → API Keys）
 //
 // 逻辑：
-//   按 title 去重，已存在则更新材料与步骤，不存在则新增。
+//   按 title 去重，已存在则更新食材、调料与步骤，不存在则新增。
 //   同一份文件重复上传是安全的。
 // ============================================================
 
@@ -61,9 +61,25 @@ function normalize(raw, i) {
       .filter(Boolean);
   };
 
-  const ingredients = asList(raw.ingredients ?? raw.材料);
+  // 食材与调料分两栏；旧文件只有 ingredients 时按关键词拆一次
+  const SEASONING_HINTS = [
+    "盐", "糖", "生抽", "老抽", "酱油", "蚝油", "醋", "味精", "鸡精", "料酒",
+    "食用油", "香油", "芝麻油", "辣椒油", "猪油", "菜籽油", "花生油", "橄榄油",
+    "花椒", "八角", "干辣椒", "豆豉", "豆瓣酱", "甜面酱", "辣椒酱", "沙茶酱",
+    "五香粉", "花椒粉", "胡椒粉", "孜然", "淀粉", "水淀粉", "桂皮", "香叶",
+  ];
+  const isSeasoning = (s) => SEASONING_HINTS.some((k) => s.includes(k));
+
+  let materials = asList(raw.materials ?? raw.食材);
+  let seasonings = asList(raw.seasonings ?? raw.调料);
+  if (!materials.length && !seasonings.length) {
+    const old = asList(raw.ingredients ?? raw.材料);
+    materials = old.filter((s) => !isSeasoning(s));
+    seasonings = old.filter(isSeasoning);
+  }
+
   const steps = asList(raw.steps ?? raw.步骤);
-  if (!ingredients.length) fail(`「${title}」没有材料`);
+  if (!materials.length) fail(`「${title}」没有食材`);
   if (!steps.length) fail(`「${title}」没有步骤`);
 
   // 步骤里如果自带 "1. " "1、" "第2步：" 这类序号，去掉，页面会自己编号
@@ -74,7 +90,10 @@ function normalize(raw, i) {
   return {
     title,
     category: String(raw.category ?? raw.分类 ?? "").trim() || null,
-    ingredients,
+    materials,
+    seasonings,
+    // 兼容旧版前端和旧表结构：合并字段照旧写一份
+    ingredients: [...materials, ...seasonings],
     steps: cleanSteps,
     sort: Number.isFinite(raw.sort) ? raw.sort : i,
   };
@@ -97,8 +116,16 @@ async function main() {
   });
 
   console.log(`\n读取 ${file}`);
-  console.log(`共 ${rows.length} 道菜，材料 ${rows.reduce((n, r) => n + r.ingredients.length, 0)} 项，步骤 ${rows.reduce((n, r) => n + r.steps.length, 0)} 步`);
-  rows.forEach((r) => console.log(`  · ${r.title}${r.category ? `（${r.category}）` : ""}  ${r.ingredients.length} 材料 / ${r.steps.length} 步`));
+  console.log(
+    `共 ${rows.length} 道菜，食材 ${rows.reduce((n, r) => n + r.materials.length, 0)} 项，` +
+      `调料 ${rows.reduce((n, r) => n + r.seasonings.length, 0)} 项，步骤 ${rows.reduce((n, r) => n + r.steps.length, 0)} 步`
+  );
+  rows.forEach((r) =>
+    console.log(
+      `  · ${r.title}${r.category ? `（${r.category}）` : ""}  ` +
+        `${r.materials.length} 食材 / ${r.seasonings.length} 调料 / ${r.steps.length} 步`
+    )
+  );
 
   if (checkOnly) {
     console.log("\n✓ 格式检查通过（未上传）\n");
